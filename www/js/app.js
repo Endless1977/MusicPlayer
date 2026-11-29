@@ -1079,6 +1079,7 @@
           if (my !== tok) return;
           list.innerHTML = ''; if (!l.length) list.innerHTML = '<div class="bs-note">Niets gevonden</div>';
           for (const s of l.slice(0, 80)) list.append(row(s));
+          if (document.body.classList.contains('kbnav') || K.isTV) { const f = list.querySelector('.bs-row'); if (f) K.tvnav.focus(f); }
         } else {
           list.innerHTML = ''; let n = 0;
           await K.sources.searchAll(q, (p, items) => { if (my !== tok) return; for (const it of items) if (it.kind === 'track') { list.append(row(it)); n++; } });
@@ -1153,7 +1154,13 @@
     car.bBack = btnI('b-hbtn hidden', 'up', '', () => browserBack(), { title: 'Terug' });
     car.bSearchBtn = btnI('b-hbtn', 'search', '', () => { B.searching = !B.searching; B.q = ''; renderBrowser(); if (B.searching) setTimeout(() => car.bInput.focus(), 50); }, { title: 'Zoeken' });
     car.bInput = el('input', { type: 'search', placeholder: 'Zoeken…' });
-    car.bInput.addEventListener('keydown', e => { if (e.key === 'Enter') { B.q = car.bInput.value.trim(); car.bInput.blur(); renderBrowser(); } });
+    car.bInput.addEventListener('keydown', e => { if (e.key === 'Enter') { B.q = car.bInput.value.trim(); car.bInput.blur(); renderBrowser();
+      // afstandsbediening: na het zoeken meteen op het eerste resultaat
+      if (document.body.classList.contains('kbnav')) {
+        const t0 = Date.now();
+        const mo = new MutationObserver(() => { const f = car.bList.querySelector('.b-row'); if (f || Date.now() - t0 > 10000) { mo.disconnect(); if (f) K.tvnav.focus(f); } });
+        mo.observe(car.bList, { childList: true, subtree: true });
+      } } });
     car.bSearch = el('div', { class: 'b-search hidden' }, car.bInput, btnI('b-go', 'search', '', () => { B.q = car.bInput.value.trim(); renderBrowser(); }));
     car.bList = el('div', { class: 'b-list' });
     car.card2Title = el('div', { class: 'c2-t' }); car.card2Sub = el('div', { class: 'c2-s' });
@@ -1320,7 +1327,8 @@
     if (!saver.classList.contains('hidden')) closeSaver();
     else if (app.isFullscreen()) app.exitFullscreen();
     else if ($('#scanDialog').open) $('#scanDialog').close();
-    else if (isCar()) { if (!app.browserBack()) C.App.minimizeApp ? C.App.minimizeApp() : C.App.exitApp(); }
+    else if ($('.pz-menu') || $('#bigSearch') || $('#mtcPanel')) { if ($('#mtcPanel')) $('#mtcPanel').remove(); else goBack(); }
+    else if (isCar()) { if (!app.browserBack()) { if (sheetOpen()) closeSheet(); else C.App.minimizeApp ? C.App.minimizeApp() : C.App.exitApp(); } }
     else if (app.view !== 'radio') app.show('radio');
     else C.App.minimizeApp ? C.App.minimizeApp() : C.App.exitApp();
   });

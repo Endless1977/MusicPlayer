@@ -578,3 +578,7 @@ body.lite #ticker{background:none}
 .scanres .scan-h{flex:1 1 100%;text-align:center;font-weight:700;color:rgb(var(--o2));font-size:16px}
 #app.car.portrait .pz-spb{min-height:44px;font-size:16px}
 .pz-spb.ico{flex:0 0 28%}
+
+/* ---- afstandsbediening / toetsenbord: duidelijke focusrand ---- */
+body.kbnav :focus{outline:3px solid rgb(var(--o1)) !important;outline-offset:2px;box-shadow:0 0 0 6px rgba(var(--o1),.35),0 0 18px rgba(var(--o1),.6) !important;z-index:2}
+body.kbnav .bs-row:focus,body.kbnav .b-row:focus{background:rgba(var(--o1),.18)}
