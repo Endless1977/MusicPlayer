@@ -142,10 +142,13 @@
       return String(e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER));
     } catch { return ''; }
   })();
+  // wat kan dit apparaat? (oudere tv's/WebViews: geen WebGL2 → geen 3D/VizLab; geen WebGL → 2D-tekenwerk)
+  const gl2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+  const gl1 = !!gpu || (() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } })();
   const weakGpu = /PowerVR|Mali-(T[0-8]\d\d|[2-4]\d\d)|Adreno \(TM\) [2-5]\d\d|VideoCore|Vivante|GC\d{3,4}/i.test(gpu) ||
     (!!navigator.deviceMemory && navigator.deviceMemory <= 2);
   K.perf = {
-    gpu, weakGpu, slow: false,
+    gpu, weakGpu, slow: false, gl1, gl2, broken3d: false,
     get lite() { const p = K.settings.perf; return p === 'lite' || (p === 'auto' && (weakGpu || this.slow)); }
   };
 
@@ -350,7 +353,9 @@
       lastCycle = now; V.nextMode();
       if (Math.random() < .5) K.settings.vizVariant = 1 + Math.floor(Math.random() * 16);
     }
-    const m = V.mode, t = (now - t0) / 1000;
+    let m = V.mode; const t = (now - t0) / 1000;
+    // 3D en VizLab hebben WebGL2 nodig; anders een klassiek effect (of 2D als ook WebGL ontbreekt)
+    if ((m.three || m.vizlab) && (!gl2 || K.perf.broken3d)) m = MODES.find(x => x.classic != null) || m;
     for (const [canvas, tg] of targets) {
       const vis = tg.visible();
       // VizLab draait in een eigen (onzichtbaar bedienbaar) frame; pauzeren als het niet in beeld is
@@ -372,12 +377,56 @@
       if (m.three && !K.viz3d) continue;              // 3D-module laadt nog
       if (use3d) {
         try { K.viz3d.render(tg.c3, t, dt, m.id, K.settings.vizVariant || 1); }
-        catch (e) { console.error('3D-visualizer', e); K.settings.vizMode = 'drempels'; }
+        catch (e) { console.error('3D-visualizer', e); K.perf.broken3d = true; }
+      } else if (!gl1 || (tg.r && tg.r.fail)) {
+        canvas.style.display = 'none'; tg.c3.style.display = 'none';
+        draw2D(tg, t);
       } else {
-        if (!tg.r) tg.r = new Renderer(canvas);
-        tg.r.draw(t, m.classic);
+        if (tg.c2) tg.c2.style.display = 'none';
+        if (!tg.r) { try { tg.r = new Renderer(canvas); } catch (e) { console.error(e); tg.r = { fail: true }; } }
+        if (!tg.r.fail) { try { tg.r.draw(t, m.classic); } catch (e) { console.error(e); tg.r.fail = true; } }
       }
     }
+  }
+  /* ---------- reserve zonder WebGL: 2D-spectrum met golf en baspuls (werkt op elk apparaat) ---------- */
+  function draw2D(tg, t) {
+    if (!tg.c2) {
+      tg.c2 = document.createElement('canvas'); tg.c2.className = 'viz3d viz2d';
+      tg.c3.after(tg.c2); tg.ctx = tg.c2.getContext('2d');
+    }
+    const c = tg.c2, x = tg.ctx; c.style.display = 'block';
+    const r = c.getBoundingClientRect(), s = K.perf.lite ? .5 : .75;
+    const W = Math.max(2, Math.round(r.width * s)), H = Math.max(2, Math.round(r.height * s));
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
+    const cs = getComputedStyle(document.body);
+    const n1 = (cs.getPropertyValue('--n1') || '42,168,255').trim(), o1 = (cs.getPropertyValue('--o1') || '255,162,26').trim();
+    // vervagend spoor
+    x.globalCompositeOperation = 'source-over';
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter';
+    const mid = H * .62, bars = 64, bw = W / 2 / bars;
+    for (let i = 0; i < bars; i++) {
+      const v = audioTex[Math.floor(i * 200 / bars)] / 255, bh = v * H * .55;
+      const g = x.createLinearGradient(0, mid - bh, 0, mid);
+      g.addColorStop(0, `rgba(${o1},.95)`); g.addColorStop(1, `rgba(${n1},.85)`);
+      x.fillStyle = g;
+      x.fillRect(W / 2 + i * bw, mid - bh, bw * .7, bh);
+      x.fillRect(W / 2 - (i + 1) * bw, mid - bh, bw * .7, bh);
+      x.fillStyle = `rgba(${n1},.25)`;
+      x.fillRect(W / 2 + i * bw, mid + 2, bw * .7, bh * .35);
+      x.fillRect(W / 2 - (i + 1) * bw, mid + 2, bw * .7, bh * .35);
+    }
+    // golf
+    x.strokeStyle = `rgba(${n1},.9)`; x.lineWidth = Math.max(1, H / 220);
+    x.beginPath();
+    for (let i = 0; i < 256; i++) { const px = i / 255 * W, py = H * .25 + (audioTex[256 + i] - 128) / 128 * H * .12; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+    // baspuls
+    const R = Math.min(W, H) * (.08 + feat.bass * .14);
+    const rg = x.createRadialGradient(W / 2, mid, 0, W / 2, mid, R * 2);
+    rg.addColorStop(0, `rgba(${o1},${.35 + feat.bass * .5})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = rg; x.beginPath(); x.arc(W / 2, mid, R * 2, 0, Math.PI * 2); x.fill();
+    x.globalCompositeOperation = 'source-over';
   }
   function vizApi(f) { try { return f.contentWindow && f.contentWindow.__ksEmbed; } catch { return null; } }
   function makeFrame(after, scene) {

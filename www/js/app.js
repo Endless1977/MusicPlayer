@@ -463,7 +463,7 @@
   const applyPerf = () => {
     document.body.classList.toggle('lite', K.perf.lite);
     const cv = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1];
-    $('#devInfo').textContent = [cv ? 'WebView/Chrome ' + cv : '', K.perf.gpu || 'GPU onbekend', K.perf.lite ? 'lichte modus' : 'alle effecten', innerWidth + '×' + innerHeight].filter(Boolean).join(' · ');
+    $('#devInfo').textContent = [cv ? 'WebView/Chrome ' + cv : '', K.perf.gpu || 'GPU onbekend', K.perf.gl2 ? 'WebGL2' : K.perf.gl1 ? 'alleen WebGL1 (geen 3D)' : 'geen WebGL (2D-beeld)', K.perf.lite ? 'lichte modus' : 'alle effecten', innerWidth + '×' + innerHeight].filter(Boolean).join(' · ');
   };
   $('#setPerf').value = S.perf || 'auto';
   $('#setPerf').addEventListener('change', e => { S.perf = e.target.value; if (S.perf !== 'auto') K.perf.slow = false; applyPerf(); });
