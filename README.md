@@ -6,6 +6,7 @@ Eén app voor **radio**, **legale gratis muziek**, **je eigen (betaalde) account
 
 **⬇ Downloads:** [Releases → latest](https://github.com/Endless1977/MusicPlayer/releases/latest)
 · [Klankstroom.apk (Android)](https://github.com/Endless1977/MusicPlayer/releases/latest/download/Klankstroom.apk)
+· [Klankstroom-Auto.apk (autoradio)](https://github.com/Endless1977/MusicPlayer/releases/latest/download/Klankstroom-Auto.apk)
 · [Klankstroom-Setup.exe (Windows)](https://github.com/Endless1977/MusicPlayer/releases/latest/download/Klankstroom-Setup.exe)
 · [webversie](https://endless1977.github.io/MusicPlayer/)
 
@@ -62,6 +63,7 @@ Bij elke push naar `main` bouwt **GitHub Actions** alles automatisch en zet het 
 | Platform | Bestand |
 |---|---|
 | Android | `Klankstroom.apk`: downloaden en installeren (sta “onbekende bronnen” toe). Een nieuwe versie installeert over de oude heen; je bibliotheek en instellingen blijven bewaard. |
+| Autoradio (Microntek/HCT, bv. PX5) | `Klankstroom-Auto.apk`: aparte editie met een pakketnaam die de radio niet afsluit als het contact uitgaat. Daardoor gaat hij na het aanzetten vanzelf verder. Installeert náást de gewone versie (instellingen en voorkeuzeknoppen opnieuw instellen). |
 | Windows | `Klankstroom-Setup.exe` (installer) of `Klankstroom-portable.exe` |
 | Web | https://endless1977.github.io/MusicPlayer/ |
 
