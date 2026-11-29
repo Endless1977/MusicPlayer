@@ -261,6 +261,13 @@
     if (active.currentTime > 4 && P.current.kind !== 'station') { active.currentTime = 0; return; }
     P.play(P.queue[(P.index - 1 + P.queue.length) % P.queue.length]);
   };
+  /* naar een tijd (seconden) springen, ook als het nummer nog aan het laden is */
+  P.seekTo = sec => {
+    const el = active; if (!el || !(sec > 0)) return;
+    const go = () => { try { if (isFinite(el.duration) && sec < el.duration - 2) el.currentTime = sec; } catch {} };
+    if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true });
+  };
+  P.position = () => (active && isFinite(active.currentTime) ? active.currentTime : 0);
   P.seek = frac => { if (isFinite(active.duration)) active.currentTime = frac * active.duration; else if (P.external && P.external.seek) P.external.seek(frac); };
   P.enqueue = item => { P.queue.push(item); K.emit('queue'); K.toast('Toegevoegd aan wachtrij'); };
   P.removeAt = i => { P.queue.splice(i, 1); if (i < P.index) P.index--; K.emit('queue'); };

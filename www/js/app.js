@@ -956,16 +956,69 @@
     if (kind === 'fm') P.play(M.radio.item(v.khz, v.name), M.radio.presets().map(x => M.radio.item(x.khz, x.name))); else P.play(v);
   });
 
-  /* bij het starten: verder spelen waar je was (radio, stream of USB) */
-  setTimeout(() => {
-    if (S.resume === false || P.current) return;
-    const it = K.recent.list[0];
-    if (!it) return;
-    if (it.source === 'fm' && !hasMtc()) return;
-    if (it.source === 'local' && !K.library.tracks.some(t => t.id === it.id)) return;
-    if (isCar()) { const tab = it.source === 'fm' || it.kind === 'station' ? 'radio' : it.source === 'local' ? 'usb' : it.source === 'cd' ? 'cd' : 'stream'; B.tab = tab; renderBrowser(); updateCar(); }
-    P.play(it);
-  }, 2500);
+  /* ---- verder spelen waar je was ----
+     MP3/USB: zelfde nummer, zelfde plek, daarna de rest van die map. Radio en streams: alleen de zender. */
+  const dirOf = t => String(t.path || '').replace(/[\\/][^\\/]*$/, '');
+  function saveResume() {
+    const it = P.current;
+    if (!it || it.source === 'bt') return;
+    const st = { item: { ...it }, at: Date.now(), playing: P.playing };
+    delete st.item.blob; delete st.item.nowPlaying; delete st.item.rtSeen;
+    if (it.source === 'local') { st.t = P.position(); st.dir = dirOf(it); }
+    K.LS.set('resume', st);
+  }
+  K.on('track', () => setTimeout(saveResume, 300));
+  K.on('state', saveResume);
+  setInterval(() => { if (P.playing && P.current && P.current.source === 'local') saveResume(); }, 5000);
+  document.addEventListener('visibilitychange', saveResume);
+  window.addEventListener('pagehide', saveResume);
+  function folderQueue(it) {
+    const d = dirOf(it);
+    const list = d ? K.library.tracks.filter(t => t.source === 'local' && dirOf(t) === d) : [];
+    return list.length ? K.library.folderOrder(list) : [it];
+  }
+  async function resumeNow(st) {
+    st = st || K.LS.get('resume', null) || (K.recent.list[0] ? { item: K.recent.list[0] } : null);
+    if (!st || !st.item) return false;
+    const it = st.item;
+    if ((it.source === 'fm' || it.source === 'cd') && !hasMtc()) return false;
+    if (isCar()) {
+      const tab = it.source === 'fm' ? 'radio' : it.source === 'local' ? 'usb' : it.source === 'cd' ? 'cd'
+        : (it.kind === 'station' && !K.presets.filled('stream').some(p => p.id === it.id) ? (hasMtc() ? 'stream' : 'radio') : 'stream');
+      B.tab = tab; renderBrowser(); updateCar(); renderPresets();
+    }
+    if (it.source === 'local') {
+      // wachten tot de bibliotheek geladen is (max. 15 s)
+      let tr = null;
+      for (let i = 0; i < 30 && !(tr = K.library.tracks.find(t => t.id === it.id)); i++) await new Promise(r => setTimeout(r, 500));
+      if (!tr) return false;
+      const q = folderQueue(tr);
+      if (isCar()) { usbFolder = folderOf(tr) || tr.origin || 'Muziek'; renderPresets(); }
+      await P.play(tr, q);
+      if (st.t > 3) P.seekTo(st.t);
+      return true;
+    }
+    if (it.source === 'fm') { await P.play(M.radio.item(it.khz, it.title !== M.fmtFreq(it.khz) ? it.title : ''), M.radio.presets().map(x => M.radio.item(x.khz, x.name))); return true; }
+    if (it.source === 'cd') { await P.play(M.dvd.item()); return true; }
+    await P.play(it);     // stream/zender: alleen de zender
+    return true;
+  }
+  app.resumeNow = resumeNow;
+  setTimeout(() => { if (S.resume !== false && !P.current) resumeNow(); }, 2500);
+  /* autoradio: contact uit/aan zonder dat de app werd afgesloten → weer verder spelen */
+  {
+    const MSr = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.MediaScan;
+    if (MSr && MSr.addListener && K.platform === 'android') MSr.addListener('acc', e => {
+      if (e.state === 'accoff') { saveResume(); K.LS.set('accWasPlaying', P.playing); }
+      else if (e.state === 'accon' && S.resume !== false && K.LS.get('accWasPlaying', true)) {
+        setTimeout(() => {
+          if (P.playing) return;
+          if (P.current && P.current.source !== 'fm') P.toggle(); else resumeNow();
+        }, 2500);
+      }
+    });
+  }
+
   const pageBy = d => { const t = presetsMeta.pageKey || B.tab; pg[t] = Math.max(0, Math.min(presetsMeta.pages - 1, (pg[t] || 0) + d)); renderPresets(); };
 
   /* lang drukken op een voorkeuzeknop: opslaan / vervangen / wissen */

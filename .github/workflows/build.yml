@@ -39,8 +39,19 @@ jobs:
           ./gradlew assembleRelease --no-daemon
       - name: Hernoemen
         run: cp android/app/build/outputs/apk/release/app-release.apk Klankstroom.apk
+      # Autoradio-editie: andere pakketnaam (com.hct.*). Microntek/HCT-radio's sluiten bij het uitzetten
+      # alle apps geforceerd af, behalve pakketten op hun eigen lijst; deze editie blijft dus draaien.
+      - name: APK autoradio-editie
+        working-directory: android
+        env: { BUILD_NUMBER: '${{ github.run_number }}' }
+        run: |
+          sed -i 's/applicationId "nl.endless.klankstroom"/applicationId "com.hct.klankstroom"/' app/build.gradle
+          grep -n 'applicationId' app/build.gradle
+          sed -i 's#<string name="app_name">Klankstroom</string>#<string name="app_name">Klankstroom Auto</string>#; s#<string name="title_activity_main">Klankstroom</string>#<string name="title_activity_main">Klankstroom Auto</string>#' app/src/main/res/values/strings.xml
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Klankstroom-Auto.apk
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: Klankstroom.apk }
+        with: { name: android, path: 'Klankstroom*.apk' }
 
   windows:
     name: Windows-app
@@ -74,10 +85,12 @@ jobs:
           make_latest: true
           body: |
             **Android:** download `Klankstroom.apk` en installeer (sta "onbekende bronnen" toe). Nieuwe versies installeren gewoon over de oude heen.
+            **Autoradio (Microntek/HCT, bv. PX5):** `Klankstroom-Auto.apk` — blijft draaien als de radio uit- en aangaat en start dan vanzelf verder.
             **Windows:** `Klankstroom-Setup.exe` (installer) of `Klankstroom-portable.exe` (zonder installatie).
             **Web:** https://endless1977.github.io/MusicPlayer/
           files: |
             out/Klankstroom.apk
+            out/Klankstroom-Auto.apk
             out/Klankstroom-Setup.exe
             out/Klankstroom-portable.exe
 
