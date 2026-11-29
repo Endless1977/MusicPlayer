@@ -85,6 +85,19 @@ if (!man.includes('nl.endless.klankstroom" android:host="spotify')) {
             </intent-filter>
         $2`);
 }
+// Android TV: op het tv-startscherm (leanback), banner, geen touchscreen nodig
+if (!man.includes('LEANBACK_LAUNCHER')) {
+  man = man.replace(/(<activity[^>]*MainActivity[\s\S]*?<category android:name="android\.intent\.category\.LAUNCHER" \/>)/,
+    '$1\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />');
+}
+if (!man.includes('android.software.leanback')) man = man.replace('</manifest>', '    <uses-feature android:name="android.software.leanback" android:required="false" />\n</manifest>');
+if (!man.includes('android.hardware.touchscreen')) man = man.replace('</manifest>', '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n</manifest>');
+if (!man.includes('android:banner')) {
+  const bannerDir = path.join(app, 'res', 'drawable-xhdpi');
+  fs.mkdirSync(bannerDir, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, 'android-tv', 'banner.png'), path.join(bannerDir, 'tv_banner.png'));
+  man = man.replace('<application', '<application android:banner="@drawable/tv_banner"');
+}
 if (!man.includes('usesCleartextTraffic')) man = man.replace('<application', '<application android:usesCleartextTraffic="true"');
 fs.writeFileSync(manFile, man);
 // 4. Vaste ondertekeningssleutel + oplopend versienummer, zodat een nieuwe APK over de oude heen installeert
